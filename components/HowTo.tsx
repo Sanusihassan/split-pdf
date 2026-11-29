@@ -44,16 +44,9 @@ const HowTo = ({
               {/* @ts-ignore */}
               {howTo.step.map((step, index) => (
                 <li key={index}>
-                  {index === 0 ? (
+                  {/* steps sit under the h2, so they are h3 (no skipped levels) */}
+                  {index < 3 ? (
                     <h3 itemProp="name">{step.name}</h3>
-                  ) : index === 1 ? (
-                    <h4 className="h3" itemProp="name">
-                      {step.name}
-                    </h4>
-                  ) : index == 2 ? (
-                    <h6 className="h3" itemProp="name">
-                      {step.name}
-                    </h6>
                   ) : (
                     <div className="h3" itemProp="name">
                       {step.name}

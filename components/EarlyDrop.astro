@@ -1,0 +1,127 @@
+---
+// Feedback for picking or dropping a file before the tool's JS has loaded.
+// Plain HTML + an inline script (no React), so it works from the first paint:
+// - dragging a file over the page shows the "drop files here" overlay;
+// - after a drop or a pick, it shows a spinner until the tool is ready.
+// The picked/dropped files are kept on window for FileInputForm to process.
+// Once FileInputForm sets window.__toolReady, this steps aside and the
+// React dropzone takes over.
+interface Props {
+  dropText: string;
+  loadingText: string;
+}
+
+const { dropText, loadingText } = Astro.props;
+---
+
+<div id="early-drop" class="early-drop" hidden>
+  <span class="early-drop-text">{dropText}</span>
+  <span class="early-drop-loading" hidden>
+    <span class="early-drop-spinner" aria-hidden="true"></span>
+    <span>{loadingText}</span>
+  </span>
+</div>
+
+<script is:inline>
+  (function () {
+    var box = document.getElementById("early-drop");
+    if (!box) return;
+    var dropText = box.querySelector(".early-drop-text");
+    var loading = box.querySelector(".early-drop-loading");
+    var depth = 0;
+    var ready = function () {
+      return window.__toolReady === true;
+    };
+    var show = function (isLoading) {
+      box.hidden = false;
+      dropText.hidden = isLoading;
+      loading.hidden = !isLoading;
+    };
+    var hasFiles = function (e) {
+      return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, "Files") !== -1;
+    };
+    addEventListener("dragenter", function (e) {
+      if (ready() || !hasFiles(e)) return;
+      depth++;
+      show(false);
+    });
+    addEventListener("dragleave", function () {
+      if (ready()) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0 && loading.hidden) box.hidden = true;
+    });
+    addEventListener("dragover", function (e) {
+      if (!ready()) e.preventDefault();
+    });
+    addEventListener("drop", function (e) {
+      if (ready()) return;
+      e.preventDefault();
+      depth = 0;
+      if (e.dataTransfer && e.dataTransfer.files.length) {
+        window.__earlyFiles = e.dataTransfer.files;
+        show(true);
+      } else {
+        box.hidden = true;
+      }
+    });
+    // A pick from the "Select file" button before the tool is ready.
+    // Only a real pick counts: a selection the browser restores on reload
+    // fires no change event, so it is never treated as new.
+    addEventListener(
+      "change",
+      function (e) {
+        var t = e.target;
+        if (ready() || !t || t.type !== "file" || !t.files || !t.files.length) return;
+        window.__earlyFiles = t.files;
+        show(true);
+      },
+      true,
+    );
+    // FileInputForm calls this once it has taken over
+    window.__hideEarlyDrop = function () {
+      box.hidden = true;
+    };
+  })();
+</script>
+
+<style is:global>
+  .early-drop {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgb(0 0 0 / 80%);
+    border: 3px dashed #fff;
+    color: #fff;
+    font-weight: bold;
+    font-size: 2.5rem;
+    text-align: center;
+    padding: 1rem;
+  }
+  .early-drop[hidden],
+  .early-drop [hidden] {
+    display: none;
+  }
+  .early-drop-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    font-size: 1.5rem;
+  }
+  .early-drop-spinner {
+    width: 3rem;
+    height: 3rem;
+    border: 4px solid rgb(255 255 255 / 30%);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: early-drop-spin 0.8s linear infinite;
+  }
+  @keyframes early-drop-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+</style>

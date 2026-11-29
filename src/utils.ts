@@ -2,22 +2,46 @@ import { useEffect, useMemo, useState } from "react";
 import { type Action, type Dispatch } from "@reduxjs/toolkit";
 import type { errors as _ } from "./content";
 import { resetErrorMessage, setField } from "./store";
-import * as pdfjs from "pdfjs-dist";
 import axios from "axios";
-import {
-  type PDFDocumentProxy,
-  type PageViewport,
-  type RenderTask,
+import type {
+  PDFDocumentProxy,
+  PageViewport,
+  RenderTask,
 } from "pdfjs-dist";
 import { toast, type Id } from "react-toastify";
 import type { Paths } from "./content/content";
 import { renderQueue } from "./RenderQueue";
 
-// Proper worker configuration - do this ONCE at module level
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
-  import.meta.url
-).toString();
+// pdf.js is large, so it loads on demand (and is preloaded while the page is idle)
+// instead of shipping with the tool's first bundle. All documents share one worker.
+let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;
+export function loadPdfjs() {
+  if (!pdfjsPromise) {
+    pdfjsPromise = import("pdfjs-dist").then((pdfjs) => {
+      const workerUrl = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url);
+      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl.toString();
+      try {
+        pdfjs.GlobalWorkerOptions.workerPort = new Worker(workerUrl, { type: "module" });
+      } catch {
+        // falls back to workerSrc
+      }
+      return pdfjs;
+    });
+  }
+  return pdfjsPromise;
+}
+
+// Warm up pdf.js on the visitor's first interaction (tap, key, file drag) rather
+// than on idle: anyone about to pick a file touches the page first, and the
+// initial load stays free of pdf.js work.
+export function preloadPdfjs() {
+  const events = ["pointerdown", "keydown", "touchstart", "dragenter"];
+  const run = () => {
+    events.forEach((e) => removeEventListener(e, run, true));
+    void loadPdfjs();
+  };
+  events.forEach((e) => addEventListener(e, run, { capture: true, passive: true }));
+}
 
 export function useLoadedImage(src: string): HTMLImageElement | null {
   const [loadedImage, setLoadedImage] = useState<HTMLImageElement | null>(null);
@@ -62,6 +86,8 @@ export const getFileDetailsTooltipContent = async (
   dispatch: Dispatch<Action>,
   errors: _
 ): Promise<string> => {
+  const pdfjs = await loadPdfjs();
+
   const sizeInBytes = file.size;
   let size: string = "";
   let isoCode = lang === "fr" ? "fr-FR" : lang == "" ? "en" : lang;
@@ -125,6 +151,7 @@ export async function getFirstPageAsImage(
   errors: _,
   password?: string
 ): Promise<string> {
+  const pdfjs = await loadPdfjs();
   // Wrap the entire operation in the queue
   return renderQueue.add(async () => {
     const fileUrl = URL.createObjectURL(file);
@@ -228,6 +255,7 @@ export async function getNthPageAsImage(
   errors: _,
   pageNumber: number
 ): Promise<string> {
+  const pdfjs = await loadPdfjs();
   return renderQueue.add(async () => {
     const fileUrl = URL.createObjectURL(file);
 
@@ -317,43 +345,16 @@ interface PDFFile extends Blob {
   name: string;
 }
 
-let pdfWorker: Worker | null = null;
 
 export async function calculatePages(file: PDFFile): Promise<number> {
-  // Initialize worker if needed
-  if (!pdfWorker) {
-    pdfWorker = new Worker(new URL('./pdfWorker.ts', import.meta.url), {
-      type: 'module'
-    });
+  const pdfjs = await loadPdfjs();
+  const data = await file.arrayBuffer();
+  const pdf = await pdfjs.getDocument({ data }).promise;
+  try {
+    return pdf.numPages;
+  } finally {
+    void pdf.destroy();
   }
-
-  return new Promise<number>((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = async (event) => {
-      const arrayBuffer = event.target?.result as ArrayBuffer;
-
-      pdfWorker!.postMessage({
-        type: 'calculatePages',
-        data: { fileData: arrayBuffer }
-      });
-
-      const handleMessage = (e: MessageEvent) => {
-        if (e.data.type === 'success') {
-          pdfWorker!.removeEventListener('message', handleMessage);
-          resolve(e.data.pageCount);
-        } else if (e.data.type === 'error') {
-          pdfWorker!.removeEventListener('message', handleMessage);
-          reject(new Error(e.data.error));
-        }
-      };
-
-      pdfWorker!.addEventListener('message', handleMessage);
-    };
-
-    reader.onerror = () => reject(new Error('Failed to read file'));
-    reader.readAsArrayBuffer(file);
-  });
 }
 
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 // store
 import { selectToolState, type ToolState } from "../../src/store";
@@ -10,7 +10,7 @@ import { handleChange } from "../../src/handlers/handleChange";
 import { useFileStore } from "../../src/file-store";
 // types
 import type { tools } from "../../src/content";
-import Loading from "../Loading";
+import { preloadPdfjs } from "../../src/utils";
 import type { Paths } from "../../src/content/content";
 type AcceptedFileTypes = {
   [key in ".pdf" | ".pptx" | ".docx" | ".xlsx" | ".jpg" | ".html"]: string;
@@ -49,29 +49,32 @@ export const FileInputForm: React.FC<FileInputFormProps> = ({
   // refs
   const fileInput = useRef<HTMLInputElement | null>(null);
   const submitBtn = useRef<HTMLButtonElement | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  // The button and its file input are server-rendered and work before the
+  // JS has loaded. A file picked or dropped before then is recorded by
+  // EarlyDrop.astro (which also shows the overlay/spinner) and processed
+  // here once React is ready, so nothing is lost.
+  const handledChange = useRef(false);
   useEffect(() => {
-    const setupRefs = () => {
-      setLoaded(true);
-      setFileInput(fileInput);
-      setSubmitBtn(submitBtn);
+    setFileInput(fileInput);
+    setSubmitBtn(submitBtn);
+    const w = window as Window & {
+      __toolReady?: boolean;
+      __earlyFiles?: FileList | null;
+      __hideEarlyDrop?: () => void;
     };
-
-    if ("requestIdleCallback" in window) {
-      const id = requestIdleCallback(setupRefs, { timeout: 3000 });
-      return () => cancelIdleCallback(id);
-    } else {
-      // Fallback for older browsers
-      if (document.readyState === "complete") {
-        setupRefs();
-      } else {
-        document.addEventListener("DOMContentLoaded", setupRefs, {
-          once: true,
-        });
-        return () =>
-          document.removeEventListener("DOMContentLoaded", setupRefs);
-      }
+    w.__toolReady = true;
+    const early = w.__earlyFiles;
+    w.__earlyFiles = null;
+    if (!handledChange.current && early && early.length) {
+      handleChange(
+        { target: { files: early } } as unknown as React.ChangeEvent<HTMLInputElement>,
+        dispatch, setFiles, errors, files, path,
+      );
     }
+    // hide the early spinner once the file view has had a frame to render
+    requestAnimationFrame(() => w.__hideEarlyDrop?.());
+    // PDF tools: warm up pdf.js while the user is still choosing a file
+    if (data.type === ".pdf") preloadPdfjs();
   }, [setFileInput, setSubmitBtn]);
   return (
     <form
@@ -116,7 +119,7 @@ export const FileInputForm: React.FC<FileInputFormProps> = ({
       encType="multipart/form-data"
     >
       <div
-        className={`upload-btn ${path}${!loaded ? " border-0" : ""}`}
+        className={`upload-btn ${path}`}
         onClick={(e) => {
           e.stopPropagation();
         }}
@@ -136,7 +139,6 @@ export const FileInputForm: React.FC<FileInputFormProps> = ({
             {tools.files}
           </bdi>
         )}
-        <Loading theme={data.to.replace("/", "")} show={!loaded} />
         <input
           type="file"
           name="files"
@@ -144,19 +146,19 @@ export const FileInputForm: React.FC<FileInputFormProps> = ({
             acceptedFileTypes[data.type as keyof typeof acceptedFileTypes]
           }
           multiple
+          autoComplete="off"
+          aria-label={`${tools.select} ${data.type.replace(".", "").toUpperCase()} ${tools.files}`}
           ref={fileInput}
-          className={`position-absolute file-input${!loaded ? "border-0 opacity-0" : ""}`}
+          className="position-absolute file-input"
           onClick={(e) => {
             e.stopPropagation();
           }}
           onChange={(e) => {
+            handledChange.current = true;
             handleChange(e, dispatch, setFiles, errors, files, path);
           }}
-          disabled={!loaded}
         />
       </div>
-      {/* <div className="my-4">
-          </div> */}
       <button type="submit" ref={submitBtn} className="d-none">
         submit
       </button>

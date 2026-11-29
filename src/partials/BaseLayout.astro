@@ -14,6 +14,9 @@ export const localeMap: Record<string, string> = {
   zh: "zh_CN",
 };
 const locale = localeMap[lang || "en"] || "en_US";
+import "../styles/fonts.css";
+// preloaded so the font starts downloading before the CSS is parsed
+import ralewayLatin from "@fontsource-variable/raleway/files/raleway-latin-wght-normal.woff2?url";
 import "../styles/global.css";
 import "../../index.scss";
 import Navbar from "pdfequips-navbar/NavBar";
@@ -25,6 +28,8 @@ import Hreflang from "./Hreflang.astro";
 <!doctype html>
 <html lang={lang} dir={dir}>
   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <AstroSeo
       {...seoConfig}
       lang={lang}
@@ -34,14 +39,7 @@ import Hreflang from "./Hreflang.astro";
       }}
     />
     <Hreflang to={seoConfig.to} />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,100..900;1,100..900&display=swap"
-      rel="stylesheet"
-    />
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preload" href={ralewayLatin} as="font" type="font/woff2" crossorigin />
     <meta name="theme-color" content="#FC271C" />
     <link rel="icon" type="image/svg+xml" href="/images/icons/logo.svg" />
     <slot name="head" />

@@ -1,7 +1,17 @@
+// Light theme colours (orange) are too light for white text,
+// so their buttons use dark text instead (WCAG contrast).
+$light-themes: ("split-pdf");
+
 @mixin generateColorClasses($map) {
   @each $key, $color in $map {
     &.#{$key} {
       background-color: $color !important;
+      @if index($light-themes, $key) {
+        color: #1f2937 !important;
+        svg {
+          color: inherit !important;
+        }
+      }
 
       &:hover {
         @if $key == "PDF-to-PDF-A" or $key == "pdf-to-markdown" {

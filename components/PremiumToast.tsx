@@ -43,13 +43,25 @@ export const PremiumToast: React.FC<PremiumToastProps> = ({
 
   if (!isVisible) return null;
 
+  // Phones: a centred card over a light backdrop (tap outside or ✕ to close),
+  // so it never covers the Convert button. Larger screens: a small toast
+  // centred at the bottom.
   return (
     <div
-      className={`fixed bottom-5 left-1/2 -translate-x-1/4 z-9999
-        min-w-[320px] max-w-112.5 transition-all duration-300 ease-out
-        ${isVisible ? "animate-slide-up opacity-100" : "opacity-0 translate-y-4"}`}
+      className="fixed inset-0 z-9999 flex items-center justify-center bg-black/40 p-4
+        sm:inset-auto sm:bottom-5 sm:left-1/2 sm:block sm:-translate-x-1/2 sm:bg-transparent sm:p-0"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
     >
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-2xl border border-gray-200 dark:border-gray-700 p-4 flex items-center gap-3">
+      <div
+        role="dialog"
+        aria-label={message}
+        className="animate-slide-up relative flex w-full max-w-sm flex-col items-center gap-3 rounded-lg border border-gray-200
+          bg-white p-5 pt-8 text-center shadow-2xl
+          sm:w-auto sm:min-w-[320px] sm:max-w-112.5 sm:flex-row sm:p-4 sm:text-start
+          dark:border-gray-700 dark:bg-gray-800"
+      >
         {/* Icon */}
         <div className="shrink-0">
           <svg
@@ -69,7 +81,7 @@ export const PremiumToast: React.FC<PremiumToastProps> = ({
         </div>
 
         {/* Message */}
-        <p className="flex-1 text-sm text-gray-700 dark:text-gray-200 font-medium">
+        <p className="flex-1 text-base sm:text-sm text-gray-700 dark:text-gray-200 font-medium">
           {message}
         </p>
 
@@ -78,12 +90,13 @@ export const PremiumToast: React.FC<PremiumToastProps> = ({
           href={`${lang && lang !== "en" ? `/${lang}` : ""}/pricing/`}
           target="_blank"
           onClick={(e) => e.stopPropagation()}
-          className="shrink-0 px-4 py-2 text-white text-sm font-semibold rounded-md 
+          className="w-full sm:w-auto shrink-0 px-4 py-2.5 sm:py-2 text-white text-sm font-semibold rounded-md 
             transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2
             inline-block text-center no-underline"
           style={
             {
-              backgroundColor: `var(--${theme})`,
+              // darkened so the small white text stays readable on light themes
+              backgroundColor: `color-mix(in srgb, var(--${theme}) 55%, black)`,
               "--tw-ring-color": `var(--${theme})`,
             } as React.CSSProperties
           }
@@ -100,7 +113,7 @@ export const PremiumToast: React.FC<PremiumToastProps> = ({
         {/* Close Button */}
         <button
           onClick={handleClose}
-          className="shrink-0 w-8 h-8 flex items-center justify-center 
+          className="absolute top-1.5 end-1.5 sm:static shrink-0 w-8 h-8 flex items-center justify-center 
             text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 
             transition-colors duration-200 rounded-full hover:bg-gray-100 
             dark:hover:bg-gray-700 focus:outline-none"

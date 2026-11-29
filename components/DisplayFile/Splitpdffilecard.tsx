@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Trash2, FileText, CheckCircle } from "lucide-react";
-import * as pdfjs from "pdfjs-dist";
+import { loadPdfjs } from "../../src/utils";
 import type { PDFDocumentProxy, PageViewport, RenderTask } from "pdfjs-dist";
 import { useFileStore } from "../../src/file-store";
 import { setField, selectToolState } from "../../src/store";
@@ -43,6 +43,7 @@ async function renderPDFPage(
   errors: _,
   password?: string,
 ): Promise<string> {
+  const pdfjs = await loadPdfjs();
   const fileUrl = URL.createObjectURL(file);
 
   try {
@@ -99,6 +100,7 @@ async function getPDFPageCount(
   errors: _,
   password?: string,
 ): Promise<number> {
+  const pdfjs = await loadPdfjs();
   const fileUrl = URL.createObjectURL(file);
 
   try {
