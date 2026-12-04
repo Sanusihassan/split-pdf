@@ -17,15 +17,33 @@ import { renderQueue } from "./RenderQueue";
 let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;
 export function loadPdfjs() {
   if (!pdfjsPromise) {
-    pdfjsPromise = import("pdfjs-dist").then((pdfjs) => {
+    pdfjsPromise = import("pdfjs-dist").then((lib) => {
       const workerUrl = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url);
-      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl.toString();
+      lib.GlobalWorkerOptions.workerSrc = workerUrl.toString();
+      // One long-lived worker, handed to every getDocument() call. pdf.js never
+      // destroys a worker it was given. With GlobalWorkerOptions.workerPort it
+      // shares one internally and destroy() on any document tears it down, so a
+      // getDocument() made meanwhile throws ("the worker is being destroyed"),
+      // which the tools report as a corrupt file.
+      let worker: InstanceType<typeof lib.PDFWorker> | undefined;
       try {
-        pdfjs.GlobalWorkerOptions.workerPort = new Worker(workerUrl, { type: "module" });
+        // pdf.js 4.x types declare `port` as null, but it takes a Worker
+        const port = new Worker(workerUrl, { type: "module" }) as any;
+        worker = new lib.PDFWorker({ port });
       } catch {
-        // falls back to workerSrc
+        // falls back to one worker per document (workerSrc)
       }
-      return pdfjs;
+      const getDocument = ((src: Parameters<typeof lib.getDocument>[0]) => {
+        if (!worker || !src) return lib.getDocument(src);
+        const params =
+          typeof src === "string" || src instanceof URL
+            ? { url: src }
+            : src instanceof ArrayBuffer || ArrayBuffer.isView(src)
+              ? { data: src }
+              : src;
+        return lib.getDocument({ ...params, worker });
+      }) as typeof lib.getDocument;
+      return { ...lib, getDocument };
     });
   }
   return pdfjsPromise;
