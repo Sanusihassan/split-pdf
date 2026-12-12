@@ -145,7 +145,11 @@ a.dropdown-item {
 @import "./scss/loading";
 @import "./scss/misk";
 
-@import "pdfequips-footer/scss/footer";
+// Page-wide .container (used to come from pdfequips-footer's SCSS, which is
+// now Tailwind: see pdfequips-footer/styles.css in src/styles/global.css)
+.container {
+  @include extend("container");
+}
 .green-slider .range-slider__thumb {
   background: #28a745 !important;
 }
