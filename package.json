@@ -21,7 +21,7 @@
     "js-cookie": "^3.0.5",
     "lucide-react": "^0.555.0",
     "pdfequips-footer": "^0.1.16",
-    "pdfequips-navbar": "^3.6.25",
+    "pdfequips-navbar": "^3.6.26",
     "pdfjs-dist": "^4.9.155",
     "react-beautiful-dnd": "^13.1.1",
     "react-bootstrap": "^2.10.6",
